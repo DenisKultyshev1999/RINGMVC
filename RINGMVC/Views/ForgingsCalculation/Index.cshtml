@@ -1,0 +1,99 @@
+﻿@model RINGMVC.DTO.CalculationRequest
+
+@{
+    ViewData["Title"] = "Расчёт поковки";
+}
+
+<h2 class="mb-4">Расчёт параметров поковки</h2>
+
+<form asp-action="Calculate" asp-controller="ForgingsCalculation" method="post">
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label asp-for="Di" class="form-label"></label>
+                <input asp-for="Di" class="form-control" step="0.01" required />
+                <span asp-validation-for="Di" class="text-danger"></span>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label asp-for="d" class="form-label"></label>
+                <input asp-for="d" class="form-control" step="0.01" required />
+                <span asp-validation-for="d" class="text-danger"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label asp-for="H" class="form-label"></label>
+                <input asp-for="H" class="form-control" step="0.01" required />
+                <span asp-validation-for="H" class="text-danger"></span>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label asp-for="x" class="form-label"></label>
+                <input asp-for="x" class="form-control" step="1" required />
+                <span asp-validation-for="x" class="text-danger"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label asp-for="y" class="form-label"></label>
+                <input asp-for="y" class="form-control" step="0.01" required />
+                <span asp-validation-for="y" class="text-danger"></span>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label asp-for="z" class="form-label"></label>
+                <input asp-for="z" class="form-control" step="1" required />
+                <small class="text-muted">Обычно равно x - 1</small>
+                <span asp-validation-for="z" class="text-danger"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label asp-for="Q" class="form-label"></label>
+                <input asp-for="Q" class="form-control" step="0.01" />
+                <span asp-validation-for="Q" class="text-danger"></span>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label asp-for="NapuskTO" class="form-label"></label>
+                <input asp-for="NapuskTO" class="form-control" step="0.01" />
+                <span asp-validation-for="NapuskTO" class="text-danger"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <button type="submit" class="btn btn-primary btn-lg">Рассчитать поковку</button>
+    </div>
+</form>
+
+<hr />
+
+@if (ViewBag.Result != null)
+{
+    <div class="mt-4">
+        <h4>Результат расчёта:</h4>
+        <pre>@ViewBag.Result</pre>
+    </div>
+}
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

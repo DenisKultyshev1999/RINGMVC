@@ -1,0 +1,309 @@
+﻿@model RINGMVC.DTO.CalculationResult
+@{
+    ViewData["Title"] = "Результат расчета поковки";
+}
+
+<div class="container mt-5">
+    <div class="text-center mb-5">
+        <h1 class="display-5 fw-bold">Результат расчета</h1>
+    </div>
+
+    @if (ViewBag.Error != null)
+    {
+        <div class="alert alert-danger">@ViewBag.Error</div>
+    }
+
+
+    <div class="card shadow mb-5">
+        <div class="card-header bg-primary text-white py-3">
+            <h5 class="mb-0">Расчет размеров поковки</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 28%">Параметр</th>
+                            <th style="width: 20%">Формула</th>
+                            <th style="width: 22%">Пример расчета</th>
+                            <th style="width: 10%">Размер</th>
+                            <th style="width: 10%">Допуск (±)</th>
+                            <th style="width: 5%">δ</th>
+                            <th style="width: 5%">±Δ/2</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.Rows)
+                        {
+                            <tr>
+                                <td><strong>@row.ParameterName</strong></td>
+                                <td>@row.Formula</td>
+                                <td>@row.Example</td>
+                                <td class="text-end fw-bold">@row.Size</td>
+                                <td class="text-center">@(row.Tolerance?.ToString("0") ?? "—")</td>
+                                <td class="text-center">@(row.b?.ToString("0") ?? "—")</td>
+                                <td class="text-center">@(row.DeltaHalf?.ToString("0") ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+
+    @if (Model.MassResult != null)
+    {
+        <div class="row">
+            <div class="col-md-6">
+                <h5 class="mb-3">Масса без пробы</h5>
+                <table class="table table-sm table-bordered">
+                    <thead>
+                        <tr><th>Наименование</th><th>D</th><th>H</th><th>Масса, кг</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.MassResult.WithoutSample)
+                        {
+                            <tr>
+                                <td>@item.Name</td>
+                                <td>@item.D</td>
+                                <td>@item.H</td>
+                                <td class="text-end">@(item.MassWithHole?.ToString("0.000") ?? item.MassDisk.ToString("0.000"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="col-md-6">
+                <h5 class="mb-3">Масса с пробой</h5>
+                <table class="table table-sm table-bordered">
+                    <thead>
+                        <tr><th>Наименование</th><th>D</th><th>H</th><th>Масса, кг</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.MassResult.WithSample)
+                        {
+                            <tr>
+                                <td>@item.Name</td>
+                                <td>@item.D</td>
+                                <td>@item.H</td>
+                                <td class="text-end">@(item.MassWithHole?.ToString("0.000") ?? item.MassDisk.ToString("0.000"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+
+    @{
+
+        var hNS = Model.Rows[2];     //H заготовки без пробы
+        var hWS = Model.Rows[3];    //H заготовки с пробой
+        var dZ  = Model.Rows[4];     // D заг (без пробы)
+        var dV  = Model.Rows[5];     // d заг (без пробы)
+
+        var DiDet = Model.Request.Di;  //наружный диаметр детали
+        var dDet  = Model.Request.d;   // внутренний диаметр детали
+        var HDet  = Model.Request.H;   //высота детали
+
+        var dZws = (dZ.Size ?? 0) + 2;   //D заг с пробой
+        var dVws = (dV.Size ?? 0) - 2;   // d заг с пробой
+        var dhTolWS = hWS.DeltaHalf ?? 0; //±∆/2 с пробой для D
+        var dvTolWS = ((hWS.b ?? 0) * 3); // ±3б с пробой для d
+
+        RINGMVC.DTO.MassRow? massNSnom = null;
+        RINGMVC.DTO.MassRow? massNSmax = null;
+        RINGMVC.DTO.MassRow? massWSnom = null;
+        RINGMVC.DTO.MassRow? massWSmax = null;
+
+        if (Model.MassResult?.WithoutSample != null)
+        {
+            foreach (var m in Model.MassResult.WithoutSample)
+            {
+                if (m.Note == "Номинальная масса") massNSnom = m;
+                if (m.Note == "Максимальная масса") massNSmax = m;
+            }
+        }
+        if (Model.MassResult?.WithSample != null)
+        {
+            foreach (var m in Model.MassResult.WithSample)
+            {
+                if (m.Note == "Номинальная масса") massWSnom = m;
+                if (m.Note == "Максимальная масса") massWSmax = m;
+            }
+        }
+    }
+
+    <div class="row mt-5 mb-4">
+
+        <!-- чертёж без пробф  -->
+        <div class="col-md-6 mb-4">
+            <div class="card shadow">
+                <div class="card-header py-3" style="background:#4b5563; color:#fff;">
+                    <h5 class="mb-0">Чертёж поковки — без пробы</h5>
+                </div>
+                <div class="card-body p-3">
+                    <svg viewBox="0 0 560 420" xmlns="http://www.w3.org/2000/svg" class="w-100" style="max-width:560px; margin:0 auto; display:block;">
+                        <defs>
+                            
+
+                            <pattern id="hat1" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                                <line x1="0" y1="0" x2="0" y2="7" stroke="#6b7280" stroke-width="0.6"/>
+                            </pattern>
+                        </defs>
+
+                        @Html.Raw("<text x='280' y='18' text-anchor='middle' font-family='Arial' font-size='10' fill='#6b7280'>Выше стрелок — размеры детали</text>")
+                        @Html.Raw("<text x=\"280\" y=\"38\" text-anchor=\"middle\" font-family=\"Arial\" font-size=\"10\" fill=\"#6b7280\">Ниже стрелок — размеры поковки</text>")
+
+
+
+                        <rect x="85" y="135" width="50" height="140" fill="url(#hat1)" stroke="#111827" stroke-width="1.8"/>
+
+                        <rect x="265" y="135" width="50" height="140" fill="url(#hat1)" stroke="#111827" stroke-width="1.8"/>
+
+                        <rect x="135" y="135" width="130" height="10" fill="url(#hat1)" stroke="#111827" stroke-width="1.8"/>
+
+                        <rect x="135" y="265" width="130" height="10" fill="url(#hat1)" stroke="#111827" stroke-width="1.8"/>
+
+                        <rect x="135" y="145" width="130" height="120" fill="#fff" stroke="none"/>
+
+                        <line x1="135" y1="135" x2="135" y2="58" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="265" y1="135" x2="265" y2="58" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="135" y1="68" x2="265" y2="68" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr1s)" marker-end="url(#arr1e)"/>
+                        @Html.Raw("<text x='200' y='63' text-anchor='middle' font-family='Arial' font-size='12' font-weight='600' fill='#1e40af'>⌀ " + dDet + "</text>")
+
+                        <line x1="135" y1="135" x2="135" y2="100" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="265" y1="135" x2="265" y2="100" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="135" y1="110" x2="265" y2="110" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr1s)" marker-end="url(#arr1e)"/>
+                        @Html.Raw("<text x='200' y='105' text-anchor='middle' font-family='Arial' font-size='11' fill='#1e40af'>⌀ " + (dV.Size?.ToString("0") ?? "—") + " ± " + (dV.DeltaHalf?.ToString("0") ?? "—") + "</text>")
+                        
+
+                        <line x1="85" y1="275" x2="85" y2="300" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="315" y1="275" x2="315" y2="300" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="85" y1="292" x2="315" y2="292" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr1s)" marker-end="url(#arr1e)"/>
+                        @Html.Raw("<text x='200' y='287' text-anchor='middle' font-family='Arial' font-size='12' font-weight='600' fill='#1e40af'>⌀ " + DiDet + "</text>")
+
+                        <line x1="85" y1="275" x2="85" y2="340" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="315" y1="275" x2="315" y2="340" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="85" y1="328" x2="315" y2="328" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr1s)" marker-end="url(#arr1e)"/>
+                        @Html.Raw("<text x='200' y='323' text-anchor='middle' font-family='Arial' font-size='11' fill='#1e40af'>⌀ " + (dZ.Size?.ToString("0") ?? "—") + " ± " + (dZ.DeltaHalf?.ToString("0") ?? "—") + "</text>")
+                       
+
+
+                        <line x1="315" y1="135" x2="370" y2="135" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="315" y1="275" x2="370" y2="275" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="358" y1="135" x2="358" y2="275" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr1s)" marker-end="url(#arr1e)"/>
+                        @Html.Raw("<text x='352' y='208' text-anchor='end' font-family='Arial' font-size='12' font-weight='600' fill='#1e40af'>" + HDet + "</text>")
+
+
+                        <line x1="315" y1="135" x2="430" y2="135" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="315" y1="275" x2="430" y2="275" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="420" y1="135" x2="420" y2="275" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr1s)" marker-end="url(#arr1e)"/>
+                        @Html.Raw("<text x='440' y='200' font-family='Arial' font-size='11' fill='#1e40af'>" + (hNS.Size?.ToString("0") ?? "—") + " ± " + (hNS.DeltaHalf?.ToString("0") ?? "—") + "</text>")
+                        
+                        @if (massNSnom != null)
+                        {
+                            @Html.Raw("<text x='85' y='390' font-family='Arial' font-size='10' fill='#374151'>Масса номинал: " + (massNSnom.MassWithHole?.ToString("0.000") ?? massNSnom.MassDisk.ToString("0.000")) + " т</text>")
+                        }
+                        @if (massNSmax != null)
+                        {
+                            @Html.Raw("<text x='85' y='406' font-family='Arial' font-size='10' fill='#374151'>Масса максимальная: " + (massNSmax.MassWithHole?.ToString("0.000") ?? massNSmax.MassDisk.ToString("0.000")) + " т</text>")
+                        }
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- чертёж с пробой-->
+
+
+        <div class="col-md-6 mb-4">
+            <div class="card shadow">
+                <div class="card-header py-3" style="background:#15803d; color:#fff;">
+                    <h5 class="mb-0">Чертёж поковки — с пробой</h5>
+                </div>
+                <div class="card-body p-3">
+                    <svg viewBox="0 0 560 420" xmlns="http://www.w3.org/2000/svg" class="w-100" style="max-width:560px; margin:0 auto; display:block;">
+                        <defs>
+                            
+                            <pattern id="hat2" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                                <line x1="0" y1="0" x2="0" y2="7" stroke="#6b7280" stroke-width="0.6"/>
+                            </pattern>
+                        </defs>
+
+                        @Html.Raw("<text x=\"280\" y=\"18\" text-anchor=\"middle\" font-family=\"Arial\" font-size=\"10\" fill=\"#6b7280\">Выше стрелок — размеры детали</text>")
+                        @Html.Raw("<text x=\"280\" y=\"38\" text-anchor=\"middle\" font-family=\"Arial\" font-size=\"10\" fill=\"#6b7280\">Ниже стрелок — размеры поковки</text>")
+
+                        <rect x="85" y="135" width="50" height="140" fill="url(#hat2)" stroke="#111827" stroke-width="1.8"/>
+                        <rect x="265" y="135" width="50" height="140" fill="url(#hat2)" stroke="#111827" stroke-width="1.8"/>
+                        <rect x="135" y="135" width="130" height="10" fill="url(#hat2)" stroke="#111827" stroke-width="1.8"/>
+                        <rect x="135" y="265" width="130" height="10" fill="url(#hat2)" stroke="#111827" stroke-width="1.8"/>
+                        <rect x="135" y="145" width="130" height="120" fill="#fff" stroke="none"/>
+
+                        <line x1="135" y1="135" x2="135" y2="58" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="265" y1="135" x2="265" y2="58" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="135" y1="68" x2="265" y2="68" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr2s)" marker-end="url(#arr2e)"/>
+                        @Html.Raw("<text x='200' y='63' text-anchor='middle' font-family='Arial' font-size='12' font-weight='600' fill='#1e40af'>⌀ " + dDet + "</text>")
+
+                        <line x1="135" y1="135" x2="135" y2="100" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="265" y1="135" x2="265" y2="100" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="135" y1="110" x2="265" y2="110" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr2s)" marker-end="url(#arr2e)"/>
+                        @Html.Raw("<text x='200' y='105' text-anchor='middle' font-family='Arial' font-size='11' fill='#1e40af'>⌀ " + dVws.ToString("0") + " ± " + dvTolWS.ToString("0") + "</text>")
+
+
+                        <line x1="85" y1="275" x2="85" y2="300" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="315" y1="275" x2="315" y2="300" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="85" y1="292" x2="315" y2="292" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr2s)" marker-end="url(#arr2e)"/>
+                        @Html.Raw("<text x='200' y='287' text-anchor='middle' font-family='Arial' font-size='12' font-weight='600' fill='#1e40af'>⌀ " + DiDet + "</text>")
+
+                        <line x1="85" y1="275" x2="85" y2="340" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="315" y1="275" x2="315" y2="340" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="85" y1="328" x2="315" y2="328" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr2s)" marker-end="url(#arr2e)"/>
+                        @Html.Raw("<text x='200' y='323' text-anchor='middle' font-family='Arial' font-size='11' fill='#1e40af'>⌀ " + dZws.ToString("0") + " ± " + dhTolWS.ToString("0") + "</text>")
+
+                       
+                        <line x1="315" y1="135" x2="370" y2="135" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="315" y1="275" x2="370" y2="275" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="358" y1="135" x2="358" y2="275" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr2s)" marker-end="url(#arr2e)"/>
+                        @Html.Raw("<text x='352' y='208' text-anchor='end' font-family='Arial' font-size='12' font-weight='600' fill='#1e40af'>" + HDet + "</text>")
+                        
+                        <line x1="315" y1="135" x2="430" y2="135" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="315" y1="275" x2="430" y2="275" stroke="#374151" stroke-width="0.4"/>
+                        <line x1="420" y1="135" x2="420" y2="275" stroke="#1e40af" stroke-width="0.7"
+                              marker-start="url(#arr2s)" marker-end="url(#arr2e)"/>
+                        @Html.Raw("<text x='440' y='200' font-family='Arial' font-size='11' fill='#1e40af'>" + (hWS.Size?.ToString("0") ?? "—") + " ± " + (hWS.DeltaHalf?.ToString("0") ?? "—") + "</text>")
+
+                        
+
+                        @if (massWSnom != null)
+                        {
+                            @Html.Raw("<text x='85' y='390' font-family='Arial' font-size='10' fill='#374151'>Масса номинал: " + (massWSnom.MassWithHole?.ToString("0.000") ?? massWSnom.MassDisk.ToString("0.000")) + " т</text>")
+                        }
+                        @if (massWSmax != null)
+                        {
+                            @Html.Raw("<text x='85' y='406' font-family='Arial' font-size='10' fill='#374151'>Масса максимальная: " + (massWSmax.MassWithHole?.ToString("0.000") ?? massWSmax.MassDisk.ToString("0.000")) + " т</text>")
+                        }
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center mt-5">
+        <a asp-action="Index" class="btn btn-secondary btn-lg px-5">Новый расчёт</a>
+    </div>
+</div>
